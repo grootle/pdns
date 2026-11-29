@@ -8,6 +8,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from benchmark import command_benchmark
 from cli import (
     build_parser,
     command_add,
@@ -18,7 +19,7 @@ from cli import (
     command_on,
     command_remove,
 )
-from status_command import command_status
+from status_cmd import command_status
 from utils import (
     APP_NAME,
     CONFIG_VERSION,
@@ -149,7 +150,7 @@ def main():
     config_path = (args.config or default_config_path()).expanduser()
 
     # Profile/configuration commands can also be used off Windows.
-    if args.command in ("on", "off", "status") and os.name != "nt":
+    if args.command in ("on", "off", "status", "s") and os.name != "nt":
         fail("Applying or checking Windows DNS settings is only supported on Windows.")
 
     # Elevate only commands that actually change Windows network settings.
@@ -158,23 +159,24 @@ def main():
 
     config = load_config(config_path)
 
-    match args.command:
-        case "on":
-            command_on(args, config)
-        case "off":
-            command_off(args)
-        case "status":
-            command_status(args, config)
-        case "list":
-            command_list(args, config, config_path)
-        case "add":
-            command_add(args, config, config_path)
-        case "edit":
-            command_edit(args, config, config_path)
-        case "remove":
-            command_remove(args, config, config_path)
-        case "default":
-            command_default(args, config, config_path)
+    if args.command == "on":
+        command_on(args, config)
+    elif args.command == "off":
+        command_off(args)
+    elif args.command in ("status", "s"):
+        command_status(args, config)
+    elif args.command in ("benchmark", "bench", "b"):
+        command_benchmark(args, config)
+    elif args.command in ("list", "l"):
+        command_list(args, config, config_path)
+    elif args.command in ("add", "a"):
+        command_add(args, config, config_path)
+    elif args.command in ("edit", "e"):
+        command_edit(args, config, config_path)
+    elif args.command in ("remove", "r"):
+        command_remove(args, config, config_path)
+    elif args.command in ("default", "d"):
+        command_default(args, config, config_path)
 
 
 if __name__ == "__main__":

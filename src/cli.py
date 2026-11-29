@@ -76,6 +76,22 @@ def positive_float(value: str) -> float:
     return number
 
 
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "must be an integer"
+        ) from exc
+
+    if number < 1:
+        raise argparse.ArgumentTypeError(
+            "must be at least 1"
+        )
+
+    return number
+
+
 def toml_string(value: str) -> str:
     """Serialize a Python string as a TOML basic string."""
     return json.dumps(value, ensure_ascii=False)
@@ -300,6 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     status_parser = subparsers.add_parser(
         "status",
+        aliases=["s"],
         help="Test current Windows DNS servers, saved profiles, or explicit DNS IP addresses.",
     )
     status_parser.add_argument(
@@ -324,27 +341,80 @@ def build_parser() -> argparse.ArgumentParser:
         help="Domain to query with an A-record lookup (default: example.com).",
     )
 
-    add_parser = subparsers.add_parser("add", help="Save a new DNS profile.")
+    benchmark_parser = subparsers.add_parser(
+        "benchmark",
+        aliases=["b", "bench"],
+        help="Benchmark saved DNS profiles and/or explicit DNS IP addresses.",
+    )
+    benchmark_parser.add_argument(
+        "targets",
+        nargs="*",
+        metavar="PROFILE_OR_IP",
+        help=(
+            "Profile IDs/names and/or IPv4/IPv6 addresses. "
+            "Omit to benchmark all saved profiles."
+        ),
+    )
+    benchmark_parser.add_argument(
+        "--timeout",
+        type=positive_float,
+        default=2.5,
+        help="Timeout per DNS query in seconds (default: 2.5).",
+    )
+    benchmark_parser.add_argument(
+        "--rounds",
+        type=positive_int,
+        default=3,
+        help="Number of tests per domain for each DNS server (default: 3).",
+    )
+    benchmark_parser.add_argument(
+        "--domain",
+        dest="domains",
+        action="append",
+        help="Domain to test. Repeat this option to test multiple domains.",
+    )
+
+    add_parser = subparsers.add_parser(
+        "add",
+        aliases=["a"],
+        help="Save a new DNS profile."
+    )
     add_parser.add_argument("id", help="Unique profile ID (letters, numbers, '_' and '-').")
     add_parser.add_argument("dns", nargs="+", metavar="DNS_IP", help="One or more IPv4/IPv6 DNS addresses.")
     add_parser.add_argument("--name", help="Human-readable profile name (defaults to the ID).")
     add_parser.add_argument("--description", default="", help="Optional profile description.")
     add_parser.add_argument("--set-default", action="store_true", help="Make this profile the default.")
 
-    edit_parser = subparsers.add_parser("edit", help="Edit a saved profile.")
+    edit_parser = subparsers.add_parser(
+        "edit",
+        aliases=["e"],
+        help="Edit a saved profile."
+    )
     edit_parser.add_argument("id", help="Profile ID to edit.")
     edit_parser.add_argument("dns", nargs="*", metavar="DNS_IP", help="Replacement DNS addresses (omit to keep current ones).")
     edit_parser.add_argument("--name", help="New display name (use \"\" to clear it).")
     edit_parser.add_argument("--description", help="New description (use \"\" to clear it).")
 
-    remove_parser = subparsers.add_parser("remove", help="Delete a saved profile.")
+    remove_parser = subparsers.add_parser(
+        "remove",
+        aliases=["r"],
+        help="Delete a saved profile."
+    )
     remove_parser.add_argument("id", help="Profile ID to delete.")
     remove_parser.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation.")
 
-    default_parser = subparsers.add_parser("default", help="Choose the default profile used by 'pdns on'.")
+    default_parser = subparsers.add_parser(
+        "default",
+        aliases=["d"],
+        help="Choose the default profile used by 'pdns on'."
+    )
     default_parser.add_argument("id", nargs='?', help="Profile ID to make default.")
 
-    list_parser = subparsers.add_parser("list", help="List saved profiles and show the config path.")
+    list_parser = subparsers.add_parser(
+        "list",
+        aliases=["l"],
+        help="List saved profiles and show the config path."
+    )
     list_parser.add_argument("ids", nargs='*', help="Profile IDs to display.")
 
     return parser

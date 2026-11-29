@@ -3,10 +3,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
-import random
 import re
-import socket
-import struct
 import subprocess
 from typing import Any
 
@@ -14,6 +11,8 @@ from utils import (
     AppConfig,
     DnsProfile,
     choose_interface,
+    dns_query_test,
+    encode_dns_name,
     fail,
     find_profile,
     ps_quote,
@@ -147,164 +146,6 @@ def get_dns_source(
         return "None"
 
     return "Unknown"
-
-
-def encode_dns_name(domain: str) -> bytes:
-    """Encode a hostname as the QNAME field used in a DNS packet."""
-
-    domain = domain.strip().rstrip(".")
-
-    if not domain or any(char.isspace() for char in domain):
-        raise ValueError(
-            "domain must be a non-empty hostname without whitespace"
-        )
-
-    labels = domain.split(".")
-    encoded_labels: list[bytes] = []
-
-    for label in labels:
-        if not label:
-            raise ValueError("domain contains an empty label")
-
-        try:
-            encoded = label.encode("idna")
-        except UnicodeError as exc:
-            raise ValueError(
-                f"invalid domain label '{label}': {exc}"
-            ) from exc
-
-        if len(encoded) > 63:
-            raise ValueError(
-                f"domain label '{label}' is longer than 63 bytes"
-            )
-
-        encoded_labels.append(
-            bytes([len(encoded)]) + encoded
-        )
-
-    qname = b"".join(encoded_labels) + b"\x00"
-
-    if len(qname) > 255:
-        raise ValueError(
-            "encoded DNS name exceeds the 255-byte DNS limit"
-        )
-
-    return qname
-
-
-def dns_query_test(
-    server: str,
-    domain: str = "example.com",
-    timeout: float = 2.5,
-) -> tuple[str, str]:
-    """Query an A record and classify the DNS server's response.
-
-    RESOLVED: a valid DNS response contains at least one answer record.
-    RESPONDED: the server replied, but resolution did not produce an answer.
-    UNREACHABLE: no usable DNS response arrived (for example, timeout).
-    """
-
-    ip = ipaddress.ip_address(server)
-    qname = encode_dns_name(domain)
-
-    transaction_id = random.randrange(0, 65536)
-
-    packet = (
-        struct.pack(
-            "!HHHHHH",
-            transaction_id,
-            0x0100,
-            1,  # Questions
-            0,  # Answers
-            0,  # Authority
-            0,  # Additional
-        )
-        + qname
-        + struct.pack("!HH", 1, 1)
-    )
-
-    family = (
-        socket.AF_INET6
-        if ip.version == 6
-        else socket.AF_INET
-    )
-
-    destination: Any = (
-        (str(ip), 53, 0, 0)
-        if ip.version == 6
-        else (str(ip), 53)
-    )
-
-    try:
-        with socket.socket(family, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(timeout)
-            sock.sendto(packet, destination)
-            response, _sender = sock.recvfrom(4096)
-    except TimeoutError:
-        return "UNREACHABLE", "no DNS response (timeout)"
-    except OSError as exc:
-        return "UNREACHABLE", str(exc)
-
-    if len(response) < 12:
-        return (
-            "RESPONDED",
-            "received packet is too short to be a valid DNS response",
-        )
-
-    (
-        response_id,
-        flags,
-        _qdcount,
-        answer_count,
-        _nscount,
-        _arcount,
-    ) = struct.unpack("!HHHHHH", response[:12])
-
-    if not (flags & 0x8000):
-        return (
-            "RESPONDED",
-            "received packet is not marked as a DNS response",
-        )
-
-    if response_id != transaction_id:
-        return (
-            "RESPONDED",
-            "received DNS response has an unexpected transaction ID",
-        )
-
-    if flags & 0x0200:
-        return (
-            "RESPONDED",
-            "DNS response was truncated (TCP fallback is not implemented)",
-        )
-
-    rcode = flags & 0x000F
-    rcode_names = {
-        0: "NOERROR",
-        1: "FORMERR",
-        2: "SERVFAIL",
-        3: "NXDOMAIN",
-        4: "NOTIMP",
-        5: "REFUSED",
-    }
-    rcode_name = rcode_names.get(
-        rcode,
-        f"RCODE {rcode}",
-    )
-
-    if rcode == 0 and answer_count > 0:
-        return (
-            "RESOLVED",
-            f"DNS answer received ({answer_count} answer record(s))",
-        )
-
-    if rcode == 0:
-        return (
-            "RESPONDED",
-            "server replied NOERROR, but returned no A record (NODATA)",
-        )
-
-    return "RESPONDED", f"server replied with {rcode_name}"
 
 
 def profile_matches_current_dns(
