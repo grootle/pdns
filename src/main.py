@@ -156,6 +156,10 @@ def main():
     # Elevate only commands that actually change Windows network settings.
     if args.command in ("on", "off"):
         require_admin()
+    elif args.command in ("benchmark", "bench", "b") and args.apply_best:
+        if os.name != "nt":
+            fail("--apply-best is only supported on Windows.")
+        require_admin()
 
     config = load_config(config_path)
 

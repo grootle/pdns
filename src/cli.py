@@ -12,6 +12,7 @@ from utils import (
     CONFIG_VERSION,
     AppConfig,
     DnsProfile,
+    apply_dns,
     choose_interface,
     fail,
     find_profile,
@@ -34,20 +35,6 @@ def validate_servers(values: list[str]) -> list[str]:
         if address not in result:
             result.append(address)
     return result
-
-
-def apply_dns(interface_name: str, servers: list[str]):
-    addresses = ", ".join(ps_quote(address) for address in servers)
-    script = (
-        "$ErrorActionPreference = 'Stop'; "
-        f"Set-DnsClientServerAddress -InterfaceAlias {ps_quote(interface_name)} "
-        f"-ServerAddresses @({addresses}) -ErrorAction Stop"
-    )
-    run_powershell(script)
-    print(f"DNS settings updated for '{interface_name}'.")
-    for index, address in enumerate(servers, start=1):
-        label = "Primary" if index == 1 else f"DNS {index}"
-        print(f"  {label}: {address}")
 
 
 def reset_dns(interface_name: str):
@@ -372,6 +359,21 @@ def build_parser() -> argparse.ArgumentParser:
         dest="domains",
         action="append",
         help="Domain to test. Repeat this option to test multiple domains.",
+    )
+    benchmark_parser.add_argument(
+        "--apply-best",
+        action="store_true",
+        help="Apply the best benchmarked DNS server(s) to Windows.",
+    )
+    benchmark_parser.add_argument(
+        "--interface",
+        help="Network interface to configure, e.g. Wi-Fi.",
+    )
+    benchmark_parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Skip confirmation before applying DNS settings.",
     )
 
     add_parser = subparsers.add_parser(

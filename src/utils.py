@@ -83,7 +83,7 @@ def choose_interface(requested: str | None) -> str:
     if len(interfaces) == 1:
         return str(interfaces[0]["Name"])
 
-    print("Several active network interfaces were found:")
+    print("\nSeveral active network interfaces were found:")
     for index, item in enumerate(interfaces, start=1):
         name = str(item.get("Name", "Unknown"))
         desc = str(item.get("InterfaceDescription", ""))
@@ -284,3 +284,17 @@ def dns_query_test(
         )
 
     return "RESPONDED", f"server replied with {rcode_name}"
+
+
+def apply_dns(interface_name: str, servers: list[str]):
+    addresses = ", ".join(ps_quote(address) for address in servers)
+    script = (
+        "$ErrorActionPreference = 'Stop'; "
+        f"Set-DnsClientServerAddress -InterfaceAlias {ps_quote(interface_name)} "
+        f"-ServerAddresses @({addresses}) -ErrorAction Stop"
+    )
+    run_powershell(script)
+    print(f"DNS settings updated for '{interface_name}'.")
+    for index, address in enumerate(servers, start=1):
+        label = "Primary" if index == 1 else f"DNS {index}"
+        print(f"  {label}: {address}")
