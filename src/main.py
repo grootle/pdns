@@ -17,8 +17,8 @@ from cli import (
     command_off,
     command_on,
     command_remove,
-    command_status,
 )
+from status_command import command_status
 from utils import (
     APP_NAME,
     CONFIG_VERSION,
