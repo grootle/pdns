@@ -55,7 +55,7 @@ def is_admin() -> bool:
         return False
 
 
-def relaunch_as_admin() -> None:
+def relaunch_as_admin():
     """Relaunch this command with UAC elevation, preserving argument quoting."""
     if os.name != "nt":
         fail("Changing Windows DNS settings is only supported on Windows.")
@@ -81,7 +81,7 @@ def relaunch_as_admin() -> None:
     raise SystemExit(0)
 
 
-def require_admin() -> None:
+def require_admin():
     if not is_admin():
         print("Requesting administrator privileges...")
         relaunch_as_admin()
@@ -150,7 +150,7 @@ def load_config(path: Path) -> AppConfig:
     return AppConfig(profiles=profiles, default=default)
 
 
-def main() -> None:
+def main():
     parser = build_parser()
     args = parser.parse_args()
     config_path = (args.config or default_config_path()).expanduser()
@@ -173,7 +173,7 @@ def main() -> None:
         case "status":
             command_status(args)
         case "list":
-            command_list(config, config_path)
+            command_list(args, config, config_path)
         case "add":
             command_add(args, config, config_path)
         case "edit":

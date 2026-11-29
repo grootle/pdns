@@ -23,7 +23,7 @@ class AppConfig:
     default: str | None = None
 
 
-def fail(message: str, exit_code: int = 1) -> None:
+def fail(message: str, exit_code: int = 1):
     print(f"Error: {message}", file=sys.stderr)
     raise SystemExit(exit_code)
 

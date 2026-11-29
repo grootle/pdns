@@ -118,7 +118,7 @@ def ps_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def apply_dns(interface_name: str, servers: list[str]) -> None:
+def apply_dns(interface_name: str, servers: list[str]):
     addresses = ", ".join(ps_quote(address) for address in servers)
     script = (
         "$ErrorActionPreference = 'Stop'; "
@@ -132,7 +132,7 @@ def apply_dns(interface_name: str, servers: list[str]) -> None:
         print(f"  {label}: {address}")
 
 
-def reset_dns(interface_name: str) -> None:
+def reset_dns(interface_name: str):
     script = (
         "$ErrorActionPreference = 'Stop'; "
         f"Set-DnsClientServerAddress -InterfaceAlias {ps_quote(interface_name)} "
@@ -236,7 +236,7 @@ def toml_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def save_config(path: Path, config: AppConfig) -> None:
+def save_config(path: Path, config: AppConfig):
     """Write TOML atomically without requiring an additional TOML writer package."""
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"version = {CONFIG_VERSION}"]
@@ -274,7 +274,7 @@ def save_config(path: Path, config: AppConfig) -> None:
         fail(f"Could not save config file '{path}': {exc}")
 
 
-def command_on(args: argparse.Namespace, config: AppConfig) -> None:
+def command_on(args: argparse.Namespace, config: AppConfig):
     target_servers: list[str]
     selected_profile: DnsProfile | None = None
 
@@ -300,12 +300,12 @@ def command_on(args: argparse.Namespace, config: AppConfig) -> None:
     apply_dns(interface_name, target_servers)
 
 
-def command_off(args: argparse.Namespace) -> None:
+def command_off(args: argparse.Namespace):
     interface_name = choose_interface(args.interface)
     reset_dns(interface_name)
 
 
-def command_status(args: argparse.Namespace) -> None:
+def command_status(args: argparse.Namespace):
     interface_name = choose_interface(args.interface)
     current = get_dns_servers(interface_name)
     print(f"Current DNS servers for '{interface_name}':")
@@ -320,14 +320,24 @@ def command_status(args: argparse.Namespace) -> None:
         print(f"    Test: {marker} - {detail}")
 
 
-def command_list(config: AppConfig, config_path: Path) -> None:
-    print(f"Config file: {config_path}")
+def command_list(args: argparse.Namespace, config: AppConfig, config_path: Path):
+    print(f"Config file: {config_path}\n")
     if not config.profiles:
         print("No DNS profiles saved yet. Add one with 'pdns add <id> <dns1> [dns2 ...]'.")
         return
 
-    print("Saved DNS profiles:")
-    for profile in config.profiles.values():
+    profiles = []
+    for id in args.ids:
+        profile_id = validate_profile_id(id)
+        profile = config.profiles.get(profile_id)
+        if not profile:
+            fail(f"Profile '{id}' was not found. Run 'pdns list' to see saved profiles.")
+
+        if profile not in profiles:
+            profiles.append(profile)
+
+    print("Saved DNS profiles:" if not profiles else "Selected DNS profiles:")
+    for profile in (profiles or config.profiles.values()):
         marker = " * default" if profile.id == config.default else ""
         profile_name = f" — {profile.name}" if profile.name else ""
         print(f"\n  {profile.id}{profile_name}{marker}")
@@ -336,7 +346,7 @@ def command_list(config: AppConfig, config_path: Path) -> None:
             print(f"    Description: {profile.description}")
 
 
-def command_add(args: argparse.Namespace, config: AppConfig, path: Path) -> None:
+def command_add(args: argparse.Namespace, config: AppConfig, path: Path):
     profile_id = validate_profile_id(args.id)
     if profile_id in config.profiles:
         fail(f"A profile with ID '{profile_id}' already exists. Use 'edit' to update it.")
@@ -360,7 +370,7 @@ def command_add(args: argparse.Namespace, config: AppConfig, path: Path) -> None
         print("This profile is now the default DNS profile.")
 
 
-def command_edit(args: argparse.Namespace, config: AppConfig, path: Path) -> None:
+def command_edit(args: argparse.Namespace, config: AppConfig, path: Path):
     profile_id = validate_profile_id(args.id)
     profile = config.profiles.get(profile_id)
     if not profile:
@@ -378,7 +388,7 @@ def command_edit(args: argparse.Namespace, config: AppConfig, path: Path) -> Non
     print(f"Profile '{profile.id}' updated successfully.")
 
 
-def command_remove(args: argparse.Namespace, config: AppConfig, path: Path) -> None:
+def command_remove(args: argparse.Namespace, config: AppConfig, path: Path):
     profile_id = validate_profile_id(args.id)
     profile = config.profiles.get(profile_id)
     if not profile:
@@ -402,7 +412,7 @@ def command_remove(args: argparse.Namespace, config: AppConfig, path: Path) -> N
         print("There is no default profile now. Set one with 'pdns default <id>'.")
 
 
-def command_default(args: argparse.Namespace, config: AppConfig, path: Path) -> None:
+def command_default(args: argparse.Namespace, config: AppConfig, path: Path):
     if args.id is None:
         if config.default is None:
             print("There is no default profile. You can set one with 'pdns default <id>'.")
@@ -479,6 +489,7 @@ def build_parser() -> argparse.ArgumentParser:
     default_parser = subparsers.add_parser("default", help="Choose the default profile used by 'pdns on'.")
     default_parser.add_argument("id", nargs='?', help="Profile ID to make default.")
 
-    subparsers.add_parser("list", help="List saved profiles and show the config path.")
+    list_parser = subparsers.add_parser("list", help="List saved profiles and show the config path.")
+    list_parser.add_argument("ids", nargs='*', help="Profile IDs to display.")
 
     return parser
