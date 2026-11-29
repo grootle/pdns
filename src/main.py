@@ -5,6 +5,7 @@ import ipaddress
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from cli import (
@@ -26,14 +27,6 @@ from utils import (
     fail,
     validate_profile_id,
 )
-
-try:
-    import tomllib  # Python 3.11+
-except ModuleNotFoundError:  # Python 3.10: pip install tomli
-    try:
-        import tomli as tomllib
-    except ModuleNotFoundError:
-        tomllib = None  # type: ignore[assignment]
 
 
 def default_config_path() -> Path:
@@ -171,7 +164,7 @@ def main():
         case "off":
             command_off(args)
         case "status":
-            command_status(args)
+            command_status(args, config)
         case "list":
             command_list(args, config, config_path)
         case "add":
