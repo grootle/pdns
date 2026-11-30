@@ -8,7 +8,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from utils import (
+from .utils import (
     CONFIG_VERSION,
     AppConfig,
     DnsProfile,

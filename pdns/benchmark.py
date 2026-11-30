@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
-from utils import (
+from .utils import (
     AppConfig,
     DnsProfile,
     apply_dns,

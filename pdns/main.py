@@ -8,8 +8,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from benchmark import command_benchmark
-from cli import (
+from .benchmark import command_benchmark
+from .cli import (
     build_parser,
     command_add,
     command_default,
@@ -19,8 +19,8 @@ from cli import (
     command_on,
     command_remove,
 )
-from status_cmd import command_status
-from utils import (
+from .status_cmd import command_status
+from .utils import (
     APP_NAME,
     CONFIG_VERSION,
     AppConfig,

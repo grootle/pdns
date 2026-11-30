@@ -7,7 +7,7 @@ import re
 import subprocess
 from typing import Any
 
-from utils import (
+from .utils import (
     AppConfig,
     DnsProfile,
     choose_interface,
