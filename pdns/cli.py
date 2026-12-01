@@ -277,18 +277,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdns",
         description="Manage saved DNS profiles and Windows DNS settings.",
-        epilog=(
-            "Examples:\n"
-            "  pdns add cloudflare 1.1.1.1 1.0.0.1 --name \"Cloudflare DNS\" --description \"Public DNS\" --set-default\n"
-            "  pdns on cloudflare\n"
-            "  pdns on 9.9.9.9 149.112.112.112\n"
-            "  pdns on\n"
-            "  pdns off\n"
-            "  pdns status\n"
-            "  pdns status cloudflare google\n"
-            "  pdns status 1.1.1.1 8.8.8.8 --timeout 5 --domain google.com\n"
-            "  pdns list"
-        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--config", type=Path, help="Use a custom TOML config file.")
@@ -296,10 +284,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     on_parser = subparsers.add_parser("on", help="Activate a saved profile or specify DNS IP addresses directly.")
     on_parser.add_argument("target", nargs="*", metavar="PROFILE_OR_DNS")
-    on_parser.add_argument("--interface", help="Network interface name, e.g. Wi-Fi or Ethernet.")
+    on_parser.add_argument("-i", "--interface", help="Network interface name, e.g. Wi-Fi or Ethernet.")
 
     off_parser = subparsers.add_parser("off", help="Reset DNS to automatic configuration.")
-    off_parser.add_argument("--interface", help="Network interface name.")
+    off_parser.add_argument("-i", "--interface", help="Network interface name.")
 
     status_parser = subparsers.add_parser(
         "status",
@@ -313,6 +301,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional saved profile ID/name and/or DNS IP addresses to test directly.",
     )
     status_parser.add_argument(
+        "-i",
         "--interface",
         help="Network interface to inspect (only when no targets are supplied).",
     )
@@ -361,11 +350,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Domain to test. Repeat this option to test multiple domains.",
     )
     benchmark_parser.add_argument(
+        "-a",
         "--apply-best",
         action="store_true",
         help="Apply the best benchmarked DNS server(s) to Windows.",
     )
     benchmark_parser.add_argument(
+        "-i",
         "--interface",
         help="Network interface to configure, e.g. Wi-Fi.",
     )
@@ -383,9 +374,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_parser.add_argument("id", help="Unique profile ID (letters, numbers, '_' and '-').")
     add_parser.add_argument("dns", nargs="+", metavar="DNS_IP", help="One or more IPv4/IPv6 DNS addresses.")
-    add_parser.add_argument("--name", help="Human-readable profile name (defaults to the ID).")
-    add_parser.add_argument("--description", default="", help="Optional profile description.")
-    add_parser.add_argument("--set-default", action="store_true", help="Make this profile the default.")
+    add_parser.add_argument(
+        "-n",
+        "--name",
+        default="",
+        help="Human-readable profile name (defaults to the ID)."
+    )
+    add_parser.add_argument(
+        "-d",
+        "--description",
+        default="",
+        help="Optional profile description."
+    )
+    add_parser.add_argument(
+        "--set-default",
+        action="store_true",
+        help="Make this profile the default."
+    )
 
     edit_parser = subparsers.add_parser(
         "edit",
@@ -394,8 +399,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     edit_parser.add_argument("id", help="Profile ID to edit.")
     edit_parser.add_argument("dns", nargs="*", metavar="DNS_IP", help="Replacement DNS addresses (omit to keep current ones).")
-    edit_parser.add_argument("--name", help="New display name (use \"\" to clear it).")
-    edit_parser.add_argument("--description", help="New description (use \"\" to clear it).")
+    edit_parser.add_argument(
+        "-n",
+        "--name",
+        help="New display name (use \"\" to clear it)."
+    )
+    edit_parser.add_argument(
+        "-d",
+        "--description",
+        help="New description (use \"\" to clear it)."
+    )
 
     remove_parser = subparsers.add_parser(
         "remove",
@@ -403,7 +416,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete a saved profile."
     )
     remove_parser.add_argument("id", help="Profile ID to delete.")
-    remove_parser.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation.")
+    remove_parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Do not ask for confirmation."
+    )
 
     default_parser = subparsers.add_parser(
         "default",
